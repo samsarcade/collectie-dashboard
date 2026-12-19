@@ -848,7 +848,7 @@
     // Helpers
     const $ = id => document.getElementById(id);
     const esc = s => String(s || '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
-    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 
     function toast(msg, ms = 3000) {
       const el = $('toast');
@@ -917,7 +917,48 @@
       $('syncText').textContent = label;
     }
 
-    // Fetch live data
+    // JSONP helper for GET (bypasses Apps Script CORS redirect block)
+    function fetchViaJsonp(url, timeoutMs = 20000) {
+      return new Promise((resolve, reject) => {
+        const cbName = 'collectieCb_' + Date.now() + '_' + Math.floor(Math.random() * 1e6);
+        const script = document.createElement('script');
+        let done = false;
+
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch { window[cbName] = undefined; }
+        };
+
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          cleanup();
+          reject(new Error('JSONP time-out bij laden uit Google Sheets'));
+        }, timeoutMs);
+
+        window[cbName] = (json) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve(json);
+        };
+
+        const sep = url.includes('?') ? '&' : '?';
+        script.src = `${url}${sep}callback=${encodeURIComponent(cbName)}`;
+        script.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          reject(new Error('JSONP script kon niet laden'));
+        };
+
+        document.head.appendChild(script);
+      });
+    }
+
+    // Fetch live data (try fetch, fallback to JSONP)
     async function fetchLiveData(silent = false) {
       const cfg = getCfg();
       if (!cfg.url || !cfg.token) {
@@ -927,12 +968,21 @@
       }
 
       setSyncState('cache', 'Bezig met laden...');
+      const sep = cfg.url.includes('?') ? '&' : '?';
+      const baseUrl = `${cfg.url}${sep}source=all&token=${encodeURIComponent(cfg.token)}`;
+
       try {
-        const sep = cfg.url.includes('?') ? '&' : '?';
-        const url = `${cfg.url}${sep}source=all&token=${encodeURIComponent(cfg.token)}`;
-        const res = await fetch(url, { method: 'GET', redirect: 'follow' });
-        const json = await res.json();
-        if (!json.ok) throw new Error(json.error || 'Onbekende fout van Apps Script');
+        let json;
+        try {
+          const res = await fetch(baseUrl, { method: 'GET', redirect: 'follow' });
+          json = await res.json();
+        } catch {
+          json = await fetchViaJsonp(baseUrl);
+        }
+
+        if (!json || !json.ok) {
+          throw new Error((json && json.error) || 'Onbekende fout van Apps Script');
+        }
 
         state.data = {
           games: Array.isArray(json.games) ? json.games : [],
@@ -943,7 +993,9 @@
         saveJSON(STORAGE_KEYS.data, state.data);
         setSyncState('live', 'Live gekoppeld');
         renderAll();
-        if (!silent) toast(`Gesynchroniseerd: ${state.data.games.length} games, ${state.data.cd.length} CD's, ${state.data.vinyl.length} vinyl`);
+        if (!silent) {
+          toast(`Gesynchroniseerd: ${state.data.games.length} games, ${state.data.cd.length} CD's, ${state.data.vinyl.length} vinyl`);
+        }
       } catch (err) {
         if (state.data.updatedAt) {
           setSyncState('cache', 'Cache (offline)');
@@ -990,7 +1042,6 @@
         ? 'Laatst bijgewerkt: ' + new Date(state.data.updatedAt).toLocaleString('nl-NL')
         : 'Nog niet gesynchroniseerd';
 
-      // Distribution
       const dist = [
         { label: 'Games', count: g, color: 'var(--games)' },
         { label: "CD's", count: c, color: 'var(--cd)' },
@@ -1004,7 +1055,6 @@
         </div>`;
       }).join('');
 
-      // Top platforms/categories
       const counts = {};
       allItems().forEach(it => {
         const k = it.sub || 'Overig';
@@ -1020,7 +1070,6 @@
         </div>`;
       }).join('') : '<div class="muted">Laad eerst je collecties via Instellingen.</div>';
 
-      // Status summary
       const statusCounts = { 'disc only': 0, damaged: 0, 'no cover': 0, repro: 0, geleend: 0, budget: 0, special: 0 };
       allItems().forEach(it => {
         getTags(it).forEach(t => { if (statusCounts[t.key] !== undefined) statusCounts[t.key]++; });
@@ -1037,13 +1086,11 @@
         <span>${label}</span><span class="badge ${cls} tabular">${cnt}</span>
       </div>`).join('');
 
-      // Queue banner
       $('queueBanner').textContent = state.queue.length
         ? `${state.queue.length} item(s) staan in de offline wachtrij.`
         : 'Geen wachtende offline items.';
     }
 
-    // Populate subfilter dropdown
     function populateSubFilter() {
       const src = $('filterSource').value;
       const subs = new Set();
@@ -1156,7 +1203,6 @@
       toast(state.loans[key] ? 'Gemarkeerd als uitgeleend (lokaal).' : 'Uitgeleend-markering verwijderd.');
     };
 
-    // Add Form Logic
     function updateAddFormUI() {
       const src = $('addSource').value;
       if (src === 'games') {
@@ -1177,7 +1223,6 @@
         $('wrapCol4').style.display = 'block';
       }
 
-      // Tabs list with recent first
       const tabs = new Set(DEFAULT_TABS[src]);
       const dataArr = state.data[src] || [];
       dataArr.forEach(r => {
@@ -1212,18 +1257,32 @@
         matches.map(m => `• <em>${esc(m.sub)}</em>: ${esc(m.col1)} ${m.col2 ? '— ' + esc(m.col2) : ''} ${m.notes ? '(' + esc(m.notes) + ')' : ''}`).join('<br>');
     }
 
+    // POST with CORS/no-cors fallback for Google Apps Script
     async function sendPost(payload) {
       const cfg = getCfg();
       if (!cfg.url || !cfg.token) throw new Error('Stel eerst je /exec-URL en token in.');
-      const res = await fetch(cfg.url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ ...payload, token: cfg.token }),
-        redirect: 'follow'
-      });
-      const json = await res.json();
-      if (!json.ok) throw new Error(json.error || 'Opslaan mislukt');
-      return json;
+      const body = JSON.stringify({ ...payload, token: cfg.token });
+
+      try {
+        const res = await fetch(cfg.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body,
+          redirect: 'follow'
+        });
+        const json = await res.json();
+        if (!json.ok) throw new Error(json.error || 'Opslaan mislukt');
+        return json;
+      } catch (err) {
+        // Fallback for opaque CORS redirect on Apps Script POST
+        await fetch(cfg.url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body
+        });
+        return { ok: true, opaque: true };
+      }
     }
 
     function renderQueue() {
@@ -1240,7 +1299,6 @@
       renderOverview();
     };
 
-    // Extras: Wishlist & Loaned
     function renderExtras() {
       $('wishList').innerHTML = state.wish.length
         ? state.wish.map((w, i) => `<li>
@@ -1263,7 +1321,6 @@
       renderExtras();
     };
 
-    // Health & CD/Vinyl Overlap
     function renderHealth() {
       const cdArtists = new Map();
       state.data.cd.forEach(r => {
@@ -1281,7 +1338,6 @@
         ? overlapArr.slice(0, 40).map(a => `<li><span>${esc(a)}</span><span class="badge ok">CD + Vinyl</span></li>`).join('')
         : '<li class="muted">Laad eerst CD- en Vinyl-data.</li>';
 
-      // Data health issues
       const issues = [];
       allItems().forEach(it => {
         if (!it.col1) issues.push(`Lege titel/artiest in ${it.sub}`);
@@ -1304,7 +1360,6 @@
       renderHealth();
     }
 
-    // Export helpers
     function downloadFile(name, content, type) {
       const blob = new Blob([content], { type });
       const a = document.createElement('a');
@@ -1314,7 +1369,6 @@
       URL.revokeObjectURL(a.href);
     }
 
-    // Init & Events
     function init() {
       state.data = loadJSON(STORAGE_KEYS.data, state.data);
       state.queue = loadJSON(STORAGE_KEYS.queue, []);
@@ -1324,12 +1378,10 @@
       const theme = localStorage.getItem(STORAGE_KEYS.theme);
       if (theme === 'light') document.documentElement.setAttribute('data-theme', 'light');
 
-      // Nav buttons
       document.querySelectorAll('[data-view]').forEach(btn => {
         btn.addEventListener('click', () => switchView(btn.dataset.view));
       });
 
-      // Header actions
       $('btnRefresh').addEventListener('click', () => fetchLiveData(false));
       $('btnSettings').addEventListener('click', () => {
         const cfg = getCfg();
@@ -1379,7 +1431,6 @@
         switchView('overview');
       });
 
-      // Filters
       $('searchInput').addEventListener('input', () => { state.showLimit = 100; applyFilters(); });
       $('clearSearch').addEventListener('click', () => { $('searchInput').value = ''; applyFilters(); });
       $('filterSource').addEventListener('change', () => { populateSubFilter(); state.showLimit = 100; applyFilters(); });
@@ -1397,7 +1448,6 @@
         });
       });
 
-      // Shortcut '/' to search
       document.addEventListener('keydown', e => {
         if (e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') {
           e.preventDefault();
@@ -1406,7 +1456,6 @@
         }
       });
 
-      // Add form
       $('addSource').addEventListener('change', updateAddFormUI);
       $('addCol1').addEventListener('input', checkDuplicates);
       $('addCol2').addEventListener('input', checkDuplicates);
@@ -1429,11 +1478,11 @@
         btn.disabled = true;
         btn.textContent = 'Opslaan...';
         try {
-          await sendPost(payload);
-          toast('Toegevoegd aan Google Sheets!');
+          const res = await sendPost(payload);
+          toast(res.opaque ? 'Verzonden naar Google Sheets! Vernieuw zo om te controleren.' : 'Toegevoegd aan Google Sheets!');
           $('addForm').reset();
           updateAddFormUI();
-          await fetchLiveData(true);
+          setTimeout(() => fetchLiveData(true), 1200);
         } catch (err) {
           state.queue.push(payload);
           saveJSON(STORAGE_KEYS.queue, state.queue);
@@ -1469,7 +1518,6 @@
         toast(`${okCount} verzonden, ${remaining.length} nog in wachtrij.`);
       });
 
-      // Wishlist form
       $('wishForm').addEventListener('submit', e => {
         e.preventDefault();
         const text = $('wishText').value.trim();
@@ -1480,7 +1528,6 @@
         renderExtras();
       });
 
-      // Exports
       $('btnExportJson').addEventListener('click', () => {
         downloadFile('collectie-backup.json', JSON.stringify(state.data, null, 2), 'application/json');
       });
