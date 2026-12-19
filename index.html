@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="nl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Collectie Dashboard 2.0</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            slate: {
+              850: '#151e2e',
+              950: '#0a0f1c',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Chart.js voor interactieve grafieken -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    /* Subtiele scrollbar voor tabellen en zijbalk */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.3);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(148, 163, 184, 0.5);
+    }
+    .drop-active {
+      border-color: #6366f1 !important;
+      background-color: rgba(99, 102, 241, 0.08) !important;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 transition-colors duration-200 min-h-screen flex flex-col lg:flex-row">
+
+  <!-- Toast Melding Container (vervanging voor alert) -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Zijbalk Navigatie (Desktop) / Topbar (Mobiel) -->
+  <aside class="w-full lg:w-64 lg:min-h-screen bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 flex flex-col shrink-0 z-30">
+    <!-- Logo & Titel -->
+    <div class="p-4 lg:p-6 flex items-center justify-between border-b border-slate-100 dark:border-slate-800/70">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight tracking-tight">Collectie 2.0</h1>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Dashboard</p>
+        </div>
+      </div>
+
+      <!-- Thema Schakelaar (Mobiel) -->
+      <button onclick="toggleTheme()" class="lg:hidden p-2 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition" title="Wissel thema">
+        <span class="dark:hidden">🌙</span>
+        <span class="hidden dark:inline">☀️</span>
+      </button>
+    </div>
+
+    <!-- Navigatie Tabs -->
+    <nav class="p-2 lg:p-4 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
+      <button data-tab="overzicht" onclick="switchTab('overzicht')" class="nav-btn flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition whitespace-nowrap">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        Overzicht
+      </button>
+      <button data-tab="games" onclick="switchTab('games')" class="nav-btn flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition whitespace-nowrap">
+        <span class="flex items-center gap-3">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Games
+        </span>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 font-semibold">1.889</span>
+      </button>
+      <button data-tab="cds" onclick="switchTab('cds')" class="nav-btn flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition whitespace-nowrap">
+        <span class="flex items-center gap-3">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/><circle cx="12" cy="12" r="2" stroke-width="2"/></svg>
+          CD's
+        </span>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">260</span>
+      </button>
+      <button data-tab="vinyl" onclick="switchTab('vinyl')" class="nav-btn flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition whitespace-nowrap">
+        <span class="flex items-center gap-3">
+          <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"/></svg>
+          Vinyl
+        </span>
+        <span class="text-xs px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 font-semibold">311</span>
+      </button>
+    </nav>
+
+    <!-- Onderkant Zijbalk (Desktop) -->
+    <div class="hidden lg:flex mt-auto p-4 border-t border-slate-100 dark:border-slate-800/70 flex-col gap-2">
+      <button onclick="toggleTheme()" class="w-full flex items-center justify-between px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-medium transition">
+        <span class="flex items-center gap-2">
+          <span class="dark:hidden">🌙 Donkere modus</span>
+          <span class="hidden dark:inline">☀️ Lichte modus</span>
+        </span>
+        <span class="text-xs text-slate-400">Wissel</span>
+      </button>
+      <p class="text-[11px] text-center text-slate-400 dark:text-slate-500 pt-1">
+        Gegevens lokaal in browser (<code class="text-[10px]">localStorage</code>)
+      </p>
+    </div>
+  </aside>
+
+  <!-- Hoofdinhoud -->
+  <main class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+
+    <!-- ======================= TAB: OVERZICHT ======================= -->
+    <section id="tab-overzicht" class="tab-content space-y-6">
+      <!-- Koptekst -->
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight">Collectie Dashboard 2.0</h2>
+          <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Totaaloverzicht van je Games, CD's en Vinyl verzameling.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="openAddModal('games')" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium shadow-md shadow-indigo-500/20 transition">
+            <span>+</span> Item toevoegen
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Kaarten -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <!-- Totaal -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Totale Collectie</p>
+            <span class="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center text-lg">📦</span>
+          </div>
+          <p class="text-3xl font-extrabold mt-3 tracking-tight">2.460</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Verdeeld over 3 aparte lijsten</p>
+        </div>
+
+        <!-- Games -->
+        <div onclick="switchTab('games')" class="cursor-pointer bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/50 dark:hover:border-indigo-500/50 shadow-sm transition">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Games</p>
+            <span class="w-9 h-9 rounded-xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center text-lg">🎮</span>
+          </div>
+          <p class="text-3xl font-extrabold mt-3 tracking-tight">1.889</p>
+          <p class="text-xs text-indigo-600 dark:text-indigo-400 mt-1 font-medium">28 platforms • Bekijk lijst →</p>
+        </div>
+
+        <!-- CD's -->
+        <div onclick="switchTab('cds')" class="cursor-pointer bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 hover:border-emerald-500/50 dark:hover:border-emerald-500/50 shadow-sm transition">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">CD's</p>
+            <span class="w-9 h-9 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center text-lg">💿</span>
+          </div>
+          <p class="text-3xl font-extrabold mt-3 tracking-tight">260</p>
+          <p class="text-xs text-emerald-600 dark:text-emerald-400 mt-1 font-medium">3 categorieën • Bekijk lijst →</p>
+        </div>
+
+        <!-- Vinyl -->
+        <div onclick="switchTab('vinyl')" class="cursor-pointer bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 hover:border-amber-500/50 dark:hover:border-amber-500/50 shadow-sm transition">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium text-slate-500 dark:text-slate-400">Vinyl</p>
+            <span class="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center text-lg">🎵</span>
+          </div>
+          <p class="text-3xl font-extrabold mt-3 tracking-tight">311</p>
+          <p class="text-xs text-amber-600 dark:text-amber-400 mt-1 font-medium">3 categorieën • Bekijk lijst →</p>
+        </div>
+      </div>
+
+      <!-- Grafieken Sectie -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- Games per merk -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+          <div class="mb-4">
+            <h3 class="font-semibold text-base">Games per merk</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Totaal 1.889 games</p>
+          </div>
+          <div class="relative flex-1 min-h-[220px]">
+            <canvas id="chart-games"></canvas>
+          </div>
+        </div>
+
+        <!-- CD's per categorie -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+          <div class="mb-4">
+            <h3 class="font-semibold text-base">CD's per categorie</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Totaal 260 items</p>
+          </div>
+          <div class="relative flex-1 min-h-[220px]">
+            <canvas id="chart-cds"></canvas>
+          </div>
+        </div>
+
+        <!-- Vinyl per categorie -->
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col">
+          <div class="mb-4">
+            <h3 class="font-semibold text-base">Vinyl per categorie</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Totaal 311 platen</p>
+          </div>
+          <div class="relative flex-1 min-h-[220px]">
+            <canvas id="chart-vinyl"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status Tellers (Opvallende items in Games) -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 sm:p-6 border border-slate-200 dark:border-slate-800 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
+          <div>
+            <h3 class="font-semibold text-base">Opvallende statussen & bijzonderheden (Games)</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Overzicht uit je Google Sheets Gamecollectie 2.0</p>
+          </div>
+          <button onclick="switchTab('games')" class="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline self-start sm:self-auto">
+            Filter in Games →
+          </button>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded-md bg-blue-500/15 text-blue-600 dark:text-blue-400 mb-2">budgeteditie (p)</span>
+            <p class="text-2xl font-bold">105</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Platinum / Players Choice</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded-md bg-amber-500/15 text-amber-600 dark:text-amber-400 mb-2">disc only</span>
+            <p class="text-2xl font-bold">94</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Zonder originele doos</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded-md bg-purple-500/15 text-purple-600 dark:text-purple-400 mb-2">repro / fake box</span>
+            <p class="text-2xl font-bold">13</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Reproductie of namaak</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400 mb-2">damaged / ugly</span>
+            <p class="text-2xl font-bold">7</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Beschadigd doosje/hoes</p>
+          </div>
+          <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700/60">
+            <span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded-md bg-orange-500/15 text-orange-600 dark:text-orange-400 mb-2">geleend</span>
+            <p class="text-2xl font-bold">1</p>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">Momenteel uitgeleend</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= TAB: COLLECTIE WEERGAVE (HERBRUIKBAAR) ======================= -->
+    <section id="tab-collection" class="tab-content hidden space-y-5">
+      <!-- Koptekst met acties -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <div class="flex items-center gap-3">
+            <h2 id="col-title" class="text-2xl sm:text-3xl font-bold tracking-tight">Games</h2>
+            <span id="col-count-badge" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">0 items</span>
+          </div>
+          <p id="col-subtitle" class="text-sm text-slate-500 dark:text-slate-400 mt-1">Voorbeelddata geladen. Importeer je Google Sheets CSV om alle items in te laden.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="openImportModal()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium transition shadow-sm">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+            CSV Importeren
+          </button>
+          <button onclick="exportCurrentCSV()" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-medium transition shadow-sm">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            Exporteren
+          </button>
+          <button onclick="openAddModal(currentTab)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium shadow-md shadow-indigo-500/20 transition">
+            <span>+</span> Toevoegen
+          </button>
+        </div>
+      </div>
+
+      <!-- Zoek- en Filterbalk -->
+      <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col lg:flex-row gap-3">
+        <!-- Zoekveld -->
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="search-input" type="text" oninput="renderCollection()" placeholder="Zoek op titel, artiest, platform of bijzonderheden..." class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50 transition" />
+        </div>
+
+        <!-- Filters -->
+        <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
+          <select id="filter-category" onchange="renderCollection()" class="flex-1 sm:w-44 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <option value="">Alle platforms / cat.</option>
+          </select>
+
+          <select id="filter-status" onchange="renderCollection()" class="flex-1 sm:w-44 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <option value="">Alle statussen</option>
+          </select>
+
+          <select id="sort-select" onchange="renderCollection()" class="flex-1 sm:w-40 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50">
+            <option value="az">Sorteer: A - Z</option>
+            <option value="za">Sorteer: Z - A</option>
+            <option value="cat">Op Platform / Cat.</option>
+          </select>
+
+          <!-- Weergave schakelaar -->
+          <div class="flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+            <button id="btn-view-grid" onclick="setViewMode('grid')" class="p-1.5 rounded-lg transition" title="Kaartweergave">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/></svg>
+            </button>
+            <button id="btn-view-table" onclick="setViewMode('table')" class="p-1.5 rounded-lg transition" title="Tabelweergave">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grid Container -->
+      <div id="collection-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4"></div>
+
+      <!-- Table Container -->
+      <div id="collection-table-wrap" class="hidden bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead class="bg-slate-50 dark:bg-slate-800/70 text-xs uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th id="th-col1" class="px-5 py-3.5 font-semibold">Titel</th>
+                <th id="th-col2" class="px-5 py-3.5 font-semibold">Platform / Cat.</th>
+                <th id="th-col3" class="px-5 py-3.5 font-semibold">Editie / Type</th>
+                <th class="px-5 py-3.5 font-semibold">Bijzonderheden / Status</th>
+              </tr>
+            </thead>
+            <tbody id="collection-table-body" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Lege staat -->
+      <div id="collection-empty" class="hidden bg-white dark:bg-slate-900 rounded-2xl p-12 border border-slate-200 dark:border-slate-800 text-center">
+        <p class="text-4xl mb-3">🔍</p>
+        <h3 class="text-base font-semibold">Geen items gevonden</h3>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">Probeer een andere zoekterm of reset je filters.</p>
+        <button onclick="resetFilters()" class="mt-4 px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-medium transition">
+          Filters wissen
+        </button>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ======================= MODAL: ITEM TOEVOEGEN ======================= -->
+  <div id="modal-add" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-lg">Nieuw item toevoegen</h3>
+        <button onclick="closeModal('modal-add')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">✕</button>
+      </div>
+      <form id="form-add" onsubmit="handleAddItem(event)" class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">Collectie</label>
+          <select id="add-collection" onchange="updateAddFormLabels()" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm">
+            <option value="games">Games</option>
+            <option value="cds">CD's</option>
+            <option value="vinyl">Vinyl</option>
+          </select>
+        </div>
+        <div>
+          <label id="lbl-add-primary" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">Titel</label>
+          <input id="add-title" type="text" required placeholder="Bijv. Halo 2" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        </div>
+        <div id="wrap-add-artist" class="hidden">
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">Album / Item</label>
+          <input id="add-album" type="text" placeholder="Bijv. Random Access Memories" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label id="lbl-add-cat" class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">Platform</label>
+            <input id="add-category" type="text" required placeholder="Bijv. Xbox" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">Editie / Type</label>
+            <input id="add-edition" type="text" placeholder="Bijv. PAL / LP" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase mb-1.5">Bijzonderheden / Status</label>
+          <input id="add-notes" type="text" placeholder="Bijv. disc only, (p), SACD, autograph..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/50" />
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('modal-add')" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition">Annuleren</button>
+          <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-medium shadow-md shadow-indigo-500/20 transition">Opslaan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================= MODAL: CSV IMPORTEREN ======================= -->
+  <div id="modal-import" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg overflow-hidden">
+      <div class="p-5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="font-bold text-lg">CSV Importeren uit Google Sheets</h3>
+        <button onclick="closeModal('modal-import')" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">✕</button>
+      </div>
+      <div class="p-5 space-y-4">
+        <p class="text-sm text-slate-600 dark:text-slate-300">
+          Exporteer je <code class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs font-mono">Totaaloverzicht</code> tabblad uit Google Sheets als CSV (<span class="font-medium">Bestand → Downloaden → .csv</span>) en sleep het bestand hierheen.
+        </p>
+
+        <div id="drop-zone" class="border-2 border-dashed border-slate-300 dark:border-slate-700 rounded-2xl p-8 text-center transition cursor-pointer hover:border-indigo-500" onclick="document.getElementById('csv-file-input').click()">
+          <input id="csv-file-input" type="file" accept=".csv" class="hidden" onchange="handleFileSelect(event)" />
+          <p class="text-3xl mb-2">📄</p>
+          <p class="text-sm font-medium">Klik om een CSV-bestand te kiezen of sleep het hierheen</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Wordt lokaal in je browser (<code class="text-[11px]">localStorage</code>) opgeslagen</p>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" onclick="resetCurrentToSample()" class="text-xs text-rose-500 hover:underline">Herstel naar voorbeelddata</button>
+          <button type="button" onclick="closeModal('modal-import')" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-sm font-medium transition">Sluiten</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================= JAVASCRIPT LOGIC ======================= -->
+  <script>
+    // --- Voorbeelddata gebaseerd op jouw echte collecties ---
+    const SAMPLE_DATA = {
+      games: [
+        { title: 'Halo: Combat Evolved', category: 'Xbox', edition: 'PAL', notes: '' },
+        { title: 'Fable', category: 'Xbox', edition: 'PAL', notes: '' },
+        { title: 'Ninja Gaiden', category: 'Xbox', edition: 'PAL', notes: '' },
+        { title: 'Conker: Live & Reloaded', category: 'Xbox', edition: 'PAL', notes: '' },
+        { title: 'Alan Wake', category: 'Xbox 360', edition: 'PAL', notes: '' },
+        { title: 'Gears of War 2', category: 'Xbox 360', edition: 'PAL', notes: 'limited/special' },
+        { title: 'Grand Theft Auto V', category: 'Xbox 360', edition: 'PAL', notes: '' },
+        { title: 'Red Dead Redemption', category: 'Xbox 360', edition: 'PAL', notes: '' },
+        { title: 'God of War II', category: 'PS2', edition: 'PAL', notes: '(p)' },
+        { title: 'Shadow of the Colossus', category: 'PS2', edition: 'PAL', notes: '' },
+        { title: 'Grand Theft Auto: San Andreas', category: 'PS2', edition: 'PAL', notes: 'disc only' },
+        { title: 'Metal Gear Solid 3', category: 'PS2', edition: 'PAL', notes: '' },
+        { title: 'The Legend of Zelda: Twilight Princess', category: 'Wii', edition: 'PAL', notes: '' },
+        { title: 'Super Mario Galaxy', category: 'Wii', edition: 'PAL', notes: '' },
+        { title: 'Mario Kart Wii', category: 'Wii', edition: 'PAL', notes: 'geleend' },
+        { title: 'The Legend of Zelda: Breath of the Wild', category: 'Switch', edition: 'PAL', notes: '' },
+        { title: 'Super Mario Odyssey', category: 'Switch', edition: 'PAL', notes: '' },
+        { title: 'GoldenEye 007', category: 'N64', edition: 'PAL', notes: 'repro' },
+        { title: 'Super Smash Bros. Melee', category: 'Gamecube', edition: 'PAL', notes: '(p)' },
+        { title: 'Resident Evil 4', category: 'Gamecube', edition: 'PAL', notes: 'damaged' },
+        { title: 'Elden Ring', category: 'PS5', edition: 'PAL', notes: '' },
+        { title: 'Spider-Man 2', category: 'PS5', edition: 'PAL', notes: '' },
+        { title: 'The Last of Us Part II', category: 'PS4', edition: 'PAL', notes: '' },
+        { title: 'Silent Hill', category: 'PS1', edition: 'PAL', notes: 'disc only' },
+      ],
+      cds: [
+        { artist: '2pac', title: 'All Eyez on Me', category: 'CDs', edition: '2xCD', notes: '' },
+        { artist: 'AC/DC', title: 'Back in Black', category: 'CDs', edition: 'Remaster', notes: '' },
+        { artist: 'Arctic Monkeys', title: 'AM', category: 'CDs', edition: 'Digipack', notes: '' },
+        { artist: 'Black Sabbath', title: 'Paranoid', category: 'CDs', edition: 'CD', notes: '' },
+        { artist: 'Daft Punk', title: 'Random Access Memories', category: 'CDs', edition: 'CD', notes: '' },
+        { artist: 'Metallica', title: 'Master of Puppets', category: 'CDs', edition: 'Remaster', notes: '' },
+        { artist: 'Nirvana', title: 'Nevermind', category: 'CDs', edition: 'CD', notes: '' },
+        { artist: 'Pink Floyd', title: 'The Dark Side of the Moon', category: 'Specials', edition: 'SACD', notes: 'SACD' },
+        { artist: 'Queen', title: 'Greatest Hits', category: 'CDs', edition: 'CD', notes: '' },
+        { artist: 'Daft Punk', title: 'One More Time', category: 'CD Singles', edition: 'Single', notes: 'limited/special' },
+        { artist: 'Metallica', title: 'S&M', category: 'Specials', edition: 'Boxset', notes: 'limited/special' },
+        { artist: 'Pink Floyd', title: 'Wish You Were Here', category: 'CDs', edition: 'CD', notes: '' },
+      ],
+      vinyl: [
+        { artist: '2pac', title: 'Me Against the World', category: 'Vinyl LP/EP', edition: '2xLP', notes: '' },
+        { artist: 'AC/DC', title: 'Highway to Hell', category: 'Vinyl LP/EP', edition: 'LP', notes: '' },
+        { artist: 'Arctic Monkeys', title: 'Whatever People Say I Am', category: 'Vinyl LP/EP', edition: 'LP', notes: '' },
+        { artist: 'Black Sabbath', title: 'Master of Reality', category: 'Vinyl LP/EP', edition: 'LP', notes: 'no cover' },
+        { artist: 'Daft Punk', title: 'Discovery', category: 'Vinyl LP/EP', edition: '2xLP', notes: '' },
+        { artist: 'Metallica', title: 'Ride the Lightning', category: 'Vinyl LP/EP', edition: 'LP', notes: 'misprint' },
+        { artist: 'Nirvana', title: 'MTV Unplugged in New York', category: 'Vinyl LP/EP', edition: 'LP', notes: 'limited/special' },
+        { artist: 'Pink Floyd', title: 'The Wall', category: 'Vinyl LP/EP', edition: '2xLP', notes: '' },
+        { artist: 'Queen', title: 'A Night at the Opera', category: 'Vinyl LP/EP', edition: 'LP', notes: 'autograph' },
+        { artist: 'Daft Punk', title: 'Around the World', category: 'MAXI', edition: '12"', notes: '' },
+        { artist: 'Queen', title: 'Bohemian Rhapsody', category: 'Singles', edition: '7"', notes: '' },
+      ]
+    };
+
+    // --- State Management ---
+    let currentTab = 'overzicht';
+    let viewMode = 'grid';
+    let charts = {};
+
+    function getStoreKey(col) {
+      return `collectie_2_0_${col}`;
+    }
+
+    function loadData(col) {
+      try {
+        const saved = localStorage.getItem(getStoreKey(col));
+        if (saved) return JSON.parse(saved);
+      } catch (e) {
+        console.error('Fout bij lezen localStorage:', e);
+      }
+      return [...SAMPLE_DATA[col]];
+    }
+
+    function saveData(col, data) {
+      try {
+        localStorage.setItem(getStoreKey(col), JSON.stringify(data));
+      } catch (e) {
+        showToast('Kon gegevens niet opslaan (opslag mogelijk vol).', 'error');
+      }
+    }
+
+    // --- Thema Schakelaar ---
+    function toggleTheme() {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      const isDark = html.classList.contains('dark');
+      localStorage.setItem('collectie_theme', isDark ? 'dark' : 'light');
+      initCharts(); // Grafiek kleuren updaten
+    }
+
+    function applySavedTheme() {
+      const saved = localStorage.getItem('collectie_theme');
+      if (saved === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    // --- Navigatie ---
+    function switchTab(tab) {
+      currentTab = tab;
+
+      // Update actieve knop in zijbalk
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tab;
+        btn.className = `nav-btn flex items-center justify-between gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition whitespace-nowrap ${
+          isActive
+            ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-500/15 dark:text-indigo-400'
+            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/70'
+        }`;
+      });
+
+      const overzichtSec = document.getElementById('tab-overzicht');
+      const colSec = document.getElementById('tab-collection');
+
+      if (tab === 'overzicht') {
+        overzichtSec.classList.remove('hidden');
+        colSec.classList.add('hidden');
+        initCharts();
+      } else {
+        overzichtSec.classList.add('hidden');
+        colSec.classList.remove('hidden');
+        setupCollectionView(tab);
+      }
+    }
+
+    // --- Collectieweergave Setup ---
+    function setupCollectionView(col) {
+      const titles = {
+        games: 'Games',
+        cds: "CD's",
+        vinyl: 'Vinyl'
+      };
+      document.getElementById('col-title').textContent = titles[col];
+
+      // Tabelkoppen aanpassen
+      document.getElementById('th-col1').textContent = col === 'games' ? 'Titel' : 'Artiest / Album';
+      document.getElementById('th-col2').textContent = col === 'games' ? 'Platform' : 'Categorie';
+
+      // Zoekbalk resetten bij wissel
+      document.getElementById('search-input').value = '';
+      populateFilterOptions(col);
+      setViewMode(viewMode);
+      renderCollection();
+    }
+
+    function populateFilterOptions(col) {
+      const data = loadData(col);
+      const catSelect = document.getElementById('filter-category');
+      const statusSelect = document.getElementById('filter-status');
+
+      const categories = [...new Set(data.map(i => i.category).filter(Boolean))].sort();
+      catSelect.innerHTML = `<option value="">Alle ${col === 'games' ? 'platforms' : 'categorieën'}</option>` +
+        categories.map(c => `<option value="${c}">${c}</option>`).join('');
+
+      const commonStatuses = col === 'games'
+        ? ['disc only', '(p)', 'repro', 'damaged', 'geleend', 'limited/special']
+        : ['limited/special', 'SACD', 'no cover', 'misprint', 'autograph'];
+
+      statusSelect.innerHTML = `<option value="">Alle statussen</option>` +
+        commonStatuses.map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+
+    function resetFilters() {
+      document.getElementById('search-input').value = '';
+      document.getElementById('filter-category').value = '';
+      document.getElementById('filter-status').value = '';
+      renderCollection();
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      const btnGrid = document.getElementById('btn-view-grid');
+      const btnTable = document.getElementById('btn-view-table');
+      const gridEl = document.getElementById('collection-grid');
+      const tableEl = document.getElementById('collection-table-wrap');
+
+      if (mode === 'grid') {
+        btnGrid.className = 'p-1.5 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+        btnTable.className = 'p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition';
+        gridEl.classList.remove('hidden');
+        tableEl.classList.add('hidden');
+      } else {
+        btnTable.className = 'p-1.5 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-400 shadow-sm transition';
+        btnGrid.className = 'p-1.5 rounded-lg text-slate-500 hover:text-slate-700 dark:hover:text-slate-300 transition';
+        gridEl.classList.add('hidden');
+        tableEl.classList.remove('hidden');
+      }
+    }
+
+    function getBadgeHTML(notes) {
+      if (!notes) return '';
+      const lower = notes.toLowerCase();
+      const parts = notes.split(',').map(p => p.trim()).filter(Boolean);
+      return parts.map(part => {
+        const pl = part.toLowerCase();
+        let color = 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300';
+        if (pl.includes('disc only')) color = 'bg-amber-500/15 text-amber-600 dark:text-amber-400';
+        else if (pl.includes('damaged') || pl.includes('ugly') || pl.includes('no cover')) color = 'bg-rose-500/15 text-rose-600 dark:text-rose-400';
+        else if (pl.includes('geleend')) color = 'bg-orange-500/15 text-orange-600 dark:text-orange-400';
+        else if (pl.includes('repro') || pl.includes('misprint')) color = 'bg-purple-500/15 text-purple-600 dark:text-purple-400';
+        else if (pl.includes('(p)')) color = 'bg-blue-500/15 text-blue-600 dark:text-blue-400';
+        else if (pl.includes('sacd') || pl.includes('autograph') || pl.includes('limited')) color = 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400';
+        return `<span class="inline-block px-2 py-0.5 text-[11px] font-semibold rounded-md ${color}">${part}</span>`;
+      }).join(' ');
+    }
+
+    function renderCollection() {
+      const col = currentTab;
+      if (col === 'overzicht') return;
+
+      const data = loadData(col);
+      const query = document.getElementById('search-input').value.toLowerCase().trim();
+      const catFilter = document.getElementById('filter-category').value;
+      const statusFilter = document.getElementById('filter-status').value.toLowerCase();
+      const sortVal = document.getElementById('sort-select').value;
+
+      let filtered = data.filter(item => {
+        const text = `${item.artist || ''} ${item.title || ''} ${item.category || ''} ${item.edition || ''} ${item.notes || ''}`.toLowerCase();
+        const matchQuery = !query || text.includes(query);
+        const matchCat = !catFilter || item.category === catFilter;
+        const matchStatus = !statusFilter || (item.notes && item.notes.toLowerCase().includes(statusFilter));
+        return matchQuery && matchCat && matchStatus;
+      });
+
+      // Sorteren
+      filtered.sort((a, b) => {
+        const nameA = (col === 'games' ? a.title : `${a.artist || ''} ${a.title || ''}`).toLowerCase();
+        const nameB = (col === 'games' ? b.title : `${b.artist || ''} ${b.title || ''}`).toLowerCase();
+        if (sortVal === 'za') return nameB.localeCompare(nameA);
+        if (sortVal === 'cat') return (a.category || '').localeCompare(b.category || '') || nameA.localeCompare(nameB);
+        return nameA.localeCompare(nameB);
+      });
+
+      // Teller bijwerken
+      const isCustom = !!localStorage.getItem(getStoreKey(col));
+      document.getElementById('col-count-badge').textContent = `${filtered.length} van ${data.length} items`;
+      document.getElementById('col-subtitle').textContent = isCustom
+        ? 'Lokale collectie geladen uit browseropslag (localStorage).'
+        : 'Voorbeelddata geladen. Importeer je Google Sheets CSV om alle items in te laden.';
+
+      const gridEl = document.getElementById('collection-grid');
+      const tableBody = document.getElementById('collection-table-body');
+      const emptyEl = document.getElementById('collection-empty');
+
+      if (filtered.length === 0) {
+        gridEl.innerHTML = '';
+        tableBody.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      emptyEl.classList.add('hidden');
+
+      // Limiteer directe render voor extreme snelheid bij 1889+ items
+      const displayList = filtered.slice(0, 200);
+
+      // Grid vullen
+      gridEl.innerHTML = displayList.map(item => `
+        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 hover:border-indigo-500/40 shadow-sm transition flex flex-col justify-between gap-3">
+          <div>
+            <div class="flex items-start justify-between gap-2">
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${item.category || 'Onbekend'}</span>
+              ${item.edition ? `<span class="text-[11px] text-slate-400 font-medium">${item.edition}</span>` : ''}
+            </div>
+            ${col !== 'games' && item.artist ? `<p class="text-xs font-medium text-indigo-600 dark:text-indigo-400 mt-2.5">${item.artist}</p>` : ''}
+            <h4 class="font-semibold text-sm leading-snug ${col !== 'games' && item.artist ? 'mt-0.5' : 'mt-2.5'}">${item.title}</h4>
+          </div>
+          ${item.notes ? `<div class="flex flex-wrap gap-1 pt-2 border-t border-slate-100 dark:border-slate-800/70">${getBadgeHTML(item.notes)}</div>` : ''}
+        </div>
+      `).join('');
+
+      // Tabel vullen
+      tableBody.innerHTML = displayList.map(item => `
+        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition">
+          <td class="px-5 py-3.5 font-medium">
+            ${col !== 'games' && item.artist ? `<span class="text-indigo-600 dark:text-indigo-400 font-semibold">${item.artist}</span> — ` : ''}${item.title}
+          </td>
+          <td class="px-5 py-3.5">
+            <span class="px-2 py-0.5 text-xs rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${item.category || '-'}</span>
+          </td>
+          <td class="px-5 py-3.5 text-slate-500 dark:text-slate-400">${item.edition || '-'}</td>
+          <td class="px-5 py-3.5">${getBadgeHTML(item.notes) || '<span class="text-slate-400 text-xs">-</span>'}</td>
+        </tr>
+      `).join('');
+    }
+
+    // --- Grafieken (Chart.js) ---
+    function initCharts() {
+      const isDark = document.documentElement.classList.contains('dark');
+      const textColor = isDark ? '#94a3b8' : '#475569';
+      const gridColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(15,23,42,0.06)';
+
+      // Vorige instanties vernietigen bij thema-wissel
+      Object.values(charts).forEach(c => c.destroy());
+
+      // 1. Games per merk (Staafgrafiek)
+      const ctxGames = document.getElementById('chart-games').getContext('2d');
+      charts.games = new Chart(ctxGames, {
+        type: 'bar',
+        data: {
+          labels: ['Sony', 'Nintendo', 'Microsoft', 'Overig'],
+          datasets: [{
+            label: 'Aantal games',
+            data: [890, 709, 231, 59],
+            backgroundColor: ['#6366f1', '#ef4444', '#10b981', '#f59e0b'],
+            borderRadius: 8,
+            borderSkipped: false
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: gridColor }, ticks: { color: textColor } },
+            x: { grid: { display: false }, ticks: { color: textColor } }
+          }
+        }
+      });
+
+      // 2. CD's per categorie (Donut)
+      const ctxCds = document.getElementById('chart-cds').getContext('2d');
+      charts.cds = new Chart(ctxCds, {
+        type: 'doughnut',
+        data: {
+          labels: ["CD's (238)", 'Specials (14)', 'CD Singles (8)'],
+          datasets: [{
+            data: [238, 14, 8],
+            backgroundColor: ['#10b981', '#8b5cf6', '#06b6d4'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '65%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: textColor, boxWidth: 12, padding: 12 } }
+          }
+        }
+      });
+
+      // 3. Vinyl per categorie (Donut)
+      const ctxVinyl = document.getElementById('chart-vinyl').getContext('2d');
+      charts.vinyl = new Chart(ctxVinyl, {
+        type: 'doughnut',
+        data: {
+          labels: ['Vinyl LP/EP (284)', 'MAXI (18)', 'Singles (9)'],
+          datasets: [{
+            data: [284, 18, 9],
+            backgroundColor: ['#f59e0b', '#ec4899', '#6366f1'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '65%',
+          plugins: {
+            legend: { position: 'bottom', labels: { color: textColor, boxWidth: 12, padding: 12 } }
+          }
+        }
+      });
+    }
+
+    // --- Modals ---
+    function openAddModal(defaultCol) {
+      const select = document.getElementById('add-collection');
+      select.value = (defaultCol && defaultCol !== 'overzicht') ? defaultCol : 'games';
+      updateAddFormLabels();
+      document.getElementById('modal-add').classList.remove('hidden');
+      document.getElementById('modal-add').classList.add('flex');
+    }
+
+    function openImportModal() {
+      document.getElementById('modal-import').classList.remove('hidden');
+      document.getElementById('modal-import').classList.add('flex');
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+      document.getElementById(id).classList.remove('flex');
+    }
+
+    function updateAddFormLabels() {
+      const col = document.getElementById('add-collection').value;
+      const isMusic = col !== 'games';
+      document.getElementById('lbl-add-primary').textContent = isMusic ? 'Artiest' : 'Titel';
+      document.getElementById('lbl-add-cat').textContent = isMusic ? 'Categorie' : 'Platform';
+      document.getElementById('wrap-add-artist').classList.toggle('hidden', !isMusic);
+      document.getElementById('add-title').placeholder = isMusic ? 'Bijv. Daft Punk' : 'Bijv. Halo 2';
+      document.getElementById('add-category').placeholder = isMusic ? (col === 'cds' ? 'CDs / Specials' : 'Vinyl LP/EP') : 'Bijv. Xbox';
+    }
+
+    function handleAddItem(e) {
+      e.preventDefault();
+      const col = document.getElementById('add-collection').value;
+      const data = loadData(col);
+
+      const newItem = col === 'games'
+        ? {
+            title: document.getElementById('add-title').value.trim(),
+            category: document.getElementById('add-category').value.trim(),
+            edition: document.getElementById('add-edition').value.trim(),
+            notes: document.getElementById('add-notes').value.trim()
+          }
+        : {
+            artist: document.getElementById('add-title').value.trim(),
+            title: document.getElementById('add-album').value.trim() || 'Onbekend album',
+            category: document.getElementById('add-category').value.trim(),
+            edition: document.getElementById('add-edition').value.trim(),
+            notes: document.getElementById('add-notes').value.trim()
+          };
+
+      data.unshift(newItem);
+      saveData(col, data);
+      closeModal('modal-add');
+      document.getElementById('form-add').reset();
+      showToast(`Item toegevoegd aan ${col.toUpperCase()}!`, 'success');
+
+      if (currentTab === col) {
+        populateFilterOptions(col);
+        renderCollection();
+      }
+    }
+
+    // --- CSV Import & Export ---
+    function handleFileSelect(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      parseCSVFile(file);
+    }
+
+    function parseCSVFile(file) {
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          const text = evt.target.result;
+          const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+          if (lines.length < 2) throw new Error('CSV bevat te weinig rijen.');
+
+          const col = currentTab === 'overzicht' ? 'games' : currentTab;
+          const imported = [];
+
+          // Eenvoudige CSV parser (ondersteunt komma's en puntkomma's)
+          const sep = lines[0].includes(';') ? ';' : ',';
+          for (let i = 1; i < lines.length; i++) {
+            const cols = lines[i].split(sep).map(c => c.replace(/^"|"$/g, '').trim());
+            if (!cols[0] && !cols[1]) continue;
+
+            if (col === 'games') {
+              imported.push({
+                category: cols[0] || 'Overig',
+                title: cols[1] || cols[0] || 'Onbekend',
+                edition: cols[2] || '',
+                notes: cols[3] || ''
+              });
+            } else {
+              imported.push({
+                category: cols[0] || (col === 'cds' ? 'CDs' : 'Vinyl'),
+                artist: cols[1] || 'Onbekend',
+                title: cols[2] || 'Onbekend',
+                edition: cols[3] || '',
+                notes: cols[4] || ''
+              });
+            }
+          }
+
+          saveData(col, imported);
+          closeModal('modal-import');
+          showToast(`${imported.length} items succesvol geïmporteerd!`, 'success');
+          if (currentTab !== 'overzicht') {
+            populateFilterOptions(col);
+            renderCollection();
+          }
+        } catch (err) {
+          showToast('Fout bij importeren: ' + err.message, 'error');
+        }
+      };
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    function exportCurrentCSV() {
+      const col = currentTab;
+      if (col === 'overzicht') return;
+      const data = loadData(col);
+      const header = col === 'games'
+        ? ['Platform', 'Titel', 'Editie', 'Bijzonderheden']
+        : ['Categorie', 'Artiest', 'Album / Item', 'Type', 'Bijzonderheden'];
+
+      const rows = data.map(item => {
+        const arr = col === 'games'
+          ? [item.category, item.title, item.edition, item.notes]
+          : [item.category, item.artist, item.title, item.edition, item.notes];
+        return arr.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',');
+      });
+
+      const csv = [header.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${col}_collectie_export.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`Export van ${col.toUpperCase()} gedownload!`, 'success');
+    }
+
+    function resetCurrentToSample() {
+      const col = currentTab === 'overzicht' ? 'games' : currentTab;
+      localStorage.removeItem(getStoreKey(col));
+      closeModal('modal-import');
+      showToast('Hersteld naar voorbeelddata.', 'info');
+      if (currentTab !== 'overzicht') {
+        populateFilterOptions(col);
+        renderCollection();
+      }
+    }
+
+    // --- Toast Helper ---
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        info: 'bg-slate-800 text-white dark:bg-slate-100 dark:text-slate-900'
+      };
+      el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium transition-all duration-300 ${colors[type]}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        setTimeout(() => el.remove(), 300);
+      }, 3000);
+    }
+
+    // --- Drag & Drop op Import Zone ---
+    const dropZone = document.getElementById('drop-zone');
+    ['dragenter', 'dragover'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dropZone.classList.add('drop-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach(evtName => {
+      dropZone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('drop-active');
+      });
+    });
+    dropZone.addEventListener('drop', (e) => {
+      const files = e.dataTransfer.files;
+      if (files && files[0]) parseCSVFile(files[0]);
+    });
+
+    // --- Initialisatie ---
+    window.addEventListener('load', () => {
+      applySavedTheme();
+      switchTab('overzicht');
+    });
+  </script>
+</body>
+</html>
